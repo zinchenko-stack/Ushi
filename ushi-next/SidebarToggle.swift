@@ -146,14 +146,15 @@ struct ClaudeButton<Label: View>: View {
     var body: some View {
         Button(action: action) {
             label()
-                .foregroundStyle(isHighlighted ? AppColors.toolbarGlyphHover : AppColors.toolbarGlyph)
+                // Карточка при наведении не темнеет — бледнеют значок и текст.
+                .foregroundStyle(isHighlighted && !isCard ? AppColors.toolbarGlyphHover : AppColors.toolbarGlyph)
+                .opacity(isHighlighted && isCard ? 0.6 : 1)
                 .padding(.horizontal, horizontalPadding)
                 .frame(minWidth: 28, minHeight: height)
                 .background {
                     let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     if isCard {
                         shape.fill(AppColors.elevated)
-                            .overlay(shape.fill(Color.primary.opacity(isHighlighted ? 0.04 : 0)))
                             .cardShadow()
                     } else {
                         shape.fill(Color.primary.opacity(isHighlighted ? 0.07 : 0))
