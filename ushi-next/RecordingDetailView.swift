@@ -211,7 +211,9 @@ struct RecordingDetailView: View {
                     .frame(minWidth: 100, alignment: .trailing)
             }
             .padding()
-            .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 12))
+            // Белая карточка с тенью — как кнопки под ней и плашка «Запись сохранена».
+            .background(AppColors.elevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .cardShadow()
 
             if let err = player.loadError {
                 Text("Не удалось загрузить аудио: \(err)")
