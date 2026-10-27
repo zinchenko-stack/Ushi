@@ -45,14 +45,13 @@ struct RecordingDetailView: View {
             transcriptSection(for: rec)
                 .padding([.horizontal, .bottom], 24)
         }
+        // Панель как на стартовом экране: без названия окна, корзина — плоской
+        // кнопкой у правого края, без стеклянной подложки.
+        .modifier(HiddenWindowTitle())
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button(role: .destructive) {
-                    player.stop()
-                    store.delete(rec)
-                } label: {
-                    Label("Удалить", systemImage: "trash")
-                }
+            TrailingToolbarButton(imageName: "Trash", help: "Удалить запись") {
+                player.stop()
+                store.delete(rec)
             }
         }
         .onAppear {
