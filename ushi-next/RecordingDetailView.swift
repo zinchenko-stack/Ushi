@@ -141,12 +141,11 @@ struct RecordingDetailView: View {
     private func actionsRow(for rec: Recording) -> some View {
         HStack(spacing: 8) {
             if isVideo(rec), !rec.audioRemoved {
-                Button {
+                ClaudeButton(height: 32, cornerRadius: 10) {
                     openExternally(rec)
                 } label: {
                     actionButtonLabel("Открыть видео", assetName: "Play")
                 }
-                .buttonStyle(.bordered)
             }
 
             if rec.status == .done, let text = transcriptText, !text.isEmpty {
@@ -154,16 +153,20 @@ struct RecordingDetailView: View {
             }
 
             if store.canRetryTranscription(rec) {
-                Button {
+                ClaudeButton(
+                    help: modelManager.isReady ? nil : "Доступно после загрузки модели",
+                    isEnabled: modelManager.isReady,
+                    height: 32, cornerRadius: 10
+                ) {
                     store.retryTranscription(rec)
                 } label: {
                     actionButtonLabel("Расшифровать заново", assetName: "RefreshReverse")
                 }
-                .buttonStyle(.bordered)
-                .disabled(!modelManager.isReady)
-                .help(modelManager.isReady ? "" : "Доступно после загрузки модели")
             }
         }
+        // Кнопки без фона: сдвигаем на их внутренний отступ, чтобы значок первой
+        // стоял ровно по левому краю заголовка и текста.
+        .padding(.leading, -8)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -352,14 +355,16 @@ struct RecordingDetailView: View {
 
     /// Лейбл action-кнопки с Mage-иконкой фиксированного размера 14pt.
     /// Все три кнопки используют этот helper → иконки одинаковой высоты, тексты на одном baseline.
+    /// Подпись кнопки — как у «Загрузить» и «Удалить»: значок 16, текст 13.
     private func actionButtonLabel(_ title: String, assetName: String) -> some View {
         HStack(spacing: 6) {
             Image(assetName)
                 .renderingMode(.template)
                 .resizable()
                 .scaledToFit()
-                .frame(width: 14, height: 14)
+                .frame(width: 16, height: 16)
             Text(title)
+                .font(.system(size: 13))
         }
     }
 }
@@ -369,7 +374,7 @@ private struct CopyButton: View {
     @State private var copied = false
 
     var body: some View {
-        Button {
+        ClaudeButton(height: 32, cornerRadius: 10) {
             let pb = NSPasteboard.general
             pb.clearContents()
             pb.setString(text, forType: .string)
@@ -384,7 +389,7 @@ private struct CopyButton: View {
                     .renderingMode(.template)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 14, height: 14)
+                    .frame(width: 16, height: 16)
 
                 // Ширина текста фиксируется по самому длинному варианту,
                 // чтобы кнопка не «росла» при смене «Скопировать» → «Скопировано».
@@ -392,9 +397,9 @@ private struct CopyButton: View {
                     Text("Скопировано").hidden()
                     Text(copied ? "Скопировано" : "Скопировать")
                 }
+                .font(.system(size: 13))
             }
         }
-        .buttonStyle(.bordered)
         .animation(.easeInOut(duration: 0.15), value: copied)
     }
 }
