@@ -141,7 +141,7 @@ struct RecordingDetailView: View {
     private func actionsRow(for rec: Recording) -> some View {
         HStack(spacing: 8) {
             if isVideo(rec), !rec.audioRemoved {
-                ClaudeButton(height: 32, cornerRadius: 10, isCard: true) {
+                ClaudeButton(height: 32, isCard: true) {
                     openExternally(rec)
                 } label: {
                     actionButtonLabel("Открыть видео", assetName: "Play")
@@ -156,7 +156,7 @@ struct RecordingDetailView: View {
                 ClaudeButton(
                     help: modelManager.isReady ? nil : "Доступно после загрузки модели",
                     isEnabled: modelManager.isReady,
-                    height: 32, cornerRadius: 10, isCard: true
+                    height: 32, isCard: true
                 ) {
                     store.retryTranscription(rec)
                 } label: {
@@ -373,7 +373,7 @@ private struct CopyButton: View {
     @State private var copied = false
 
     var body: some View {
-        ClaudeButton(height: 32, cornerRadius: 10, isCard: true) {
+        ClaudeButton(height: 32, isCard: true) {
             let pb = NSPasteboard.general
             pb.clearContents()
             pb.setString(text, forType: .string)

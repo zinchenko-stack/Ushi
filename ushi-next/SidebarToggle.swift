@@ -132,10 +132,9 @@ struct ClaudeButton<Label: View>: View {
     var help: String? = nil
     var isEnabled = true
     /// Поля по бокам: у одной иконки — 0 (кнопка и так квадрат 28×28).
-    var horizontalPadding: CGFloat = 8
-    /// Высота и скругление: у кнопок тулбара 28 и 7, у плашки проекта крупнее.
+    var horizontalPadding: CGFloat = 12   // у капсулы концы круглые — поле шире
+    /// Высота: у иконки тулбара 28, у кнопок с подписью 32. Форма — всегда капсула.
     var height: CGFloat = 28
-    var cornerRadius: CGFloat = 7
     /// Белая карточка с тенью — для заметных кнопок («Загрузить», выбор проекта).
     var isCard = false
     let action: () -> Void
@@ -152,7 +151,7 @@ struct ClaudeButton<Label: View>: View {
                 .padding(.horizontal, horizontalPadding)
                 .frame(minWidth: 28, minHeight: height)
                 .background {
-                    let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    let shape = Capsule(style: .continuous)
                     if isCard {
                         shape.fill(AppColors.elevated)
                             .cardShadow()
@@ -185,9 +184,8 @@ struct ToolbarIconButton: View {
         ClaudeButton(
             help: help,
             isEnabled: isEnabled,
-            horizontalPadding: title == nil ? 0 : 8,
+            horizontalPadding: title == nil ? 0 : 12,
             height: title == nil ? 28 : 32,
-            cornerRadius: title == nil ? 7 : 10,
             action: action
         ) {
             HStack(spacing: 6) {

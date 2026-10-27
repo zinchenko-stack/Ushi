@@ -262,7 +262,7 @@ struct HeroStartView: View {
     /// и стрелка; по клику — список Проектов.
     private var projectChip: some View {
         let shown = isActive ? controller.activeProject : targetProject
-        return ClaudeButton(isEnabled: !isActive, height: 32, cornerRadius: 10,
+        return ClaudeButton(isEnabled: !isActive, height: 32,
                             action: { projectMenu.popUp(projectMenuItems) }) {
             HStack(spacing: 6) {
                 Image("FolderClosed")
@@ -508,7 +508,8 @@ private struct RecordingProjectBadge: View {
         // Те же размеры, что у выбора проекта на стартовом экране, но без стрелки.
         .padding(.horizontal, 8)
         .frame(height: 32)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.secondary.opacity(0.15)))
+        .padding(.horizontal, 4)   // у капсулы края скруглены сильнее — чуть больше поля
+        .background(Capsule(style: .continuous).fill(Color.secondary.opacity(0.15)))
         .opacity(0.45)
         .fixedSize()
         .accessibilityLabel("Проект: \(name)")
