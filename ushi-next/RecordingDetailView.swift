@@ -212,7 +212,7 @@ struct RecordingDetailView: View {
             }
             .padding()
             // Белая карточка с тенью — как кнопки под ней и плашка «Запись сохранена».
-            .background(AppColors.elevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(AppColors.elevated, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .cardShadow()
 
             if let err = player.loadError {
