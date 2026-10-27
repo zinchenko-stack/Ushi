@@ -15,9 +15,6 @@ struct RecordingDetailView: View {
     @State private var isEditingTitle = false
     @State private var draftTitle = ""
     @State private var transcriptText: String?
-    /// Заголовок ушёл за верх при прокрутке — показываем его в панели окна
-    /// и кнопку «Наверх» в прилипшем ряду действий.
-    @State private var isScrolledPastTitle = false
 
     init(recording: Recording, store: RecordingsStore) {
         self.recordingID = recording.id
@@ -41,43 +38,17 @@ struct RecordingDetailView: View {
 
     @ViewBuilder
     private func content(for rec: Recording) -> some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                    header(for: rec)
-                        .padding([.horizontal, .top], 24)
-                        .id("top")
+        VStack(alignment: .leading, spacing: 0) {
+            header(for: rec)
+                .padding(24)
 
-                    Section {
-                        transcriptSection(for: rec)
-                            .padding([.horizontal, .bottom], 24)
-                    } header: {
-                        // Ряд действий прилипает к верху при прокрутке; фон — цвет окна,
-                        // чтобы текст уходил под него.
-                        if hasTopActions(rec) {
-                            actionsRow(for: rec, scrollToTop: isScrolledPastTitle ? {
-                                withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo("top", anchor: .top) }
-                            } : nil)
-                            .padding(.horizontal, 24)
-                            .padding(.vertical, 16)
-                            .background(AppColors.content)
-                        }
-                    }
-                }
-            }
-            .coordinateSpace(name: "detailScroll")
-            .onPreferenceChange(TitleBottomKey.self) { bottom in
-                let past = bottom < 0
-                if past != isScrolledPastTitle {
-                    withAnimation(.easeInOut(duration: 0.2)) { isScrolledPastTitle = past }
-                }
-            }
+            transcriptSection(for: rec)
+                .padding([.horizontal, .bottom], 24)
         }
         // Панель как на стартовом экране: без названия окна, корзина — плоской
         // кнопкой у правого края, без стеклянной подложки.
         .modifier(HiddenWindowTitle())
         .toolbar {
-            ScrolledTitleToolbarItem(title: rec.title, isVisible: isScrolledPastTitle)
             TrailingToolbarButton(imageName: "Trash", title: "Удалить", help: "Удалить запись") {
                 player.stop()
                 store.delete(rec)
@@ -118,6 +89,10 @@ struct RecordingDetailView: View {
                     .padding(.top, 8)
             }
 
+            if hasTopActions(rec) {
+                actionsRow(for: rec)
+                    .padding(.top, 8)
+            }
         }
     }
 
@@ -163,9 +138,8 @@ struct RecordingDetailView: View {
 
     // Ряд действий наверху: открыть видео / скопировать / повторить транскрибацию.
     @ViewBuilder
-    private func actionsRow(for rec: Recording, scrollToTop: (() -> Void)? = nil) -> some View {
+    private func actionsRow(for rec: Recording) -> some View {
         HStack(spacing: 8) {
-
             if isVideo(rec), !rec.audioRemoved {
                 ClaudeButton(height: 32, isCard: true) {
                     openExternally(rec)
@@ -189,35 +163,12 @@ struct RecordingDetailView: View {
                     actionButtonLabel("Расшифровать заново", assetName: "RefreshReverse")
                 }
             }
-
-            // Появляется, когда заголовок прокручен вверх, — в конце ряда, чтобы
-            // остальные кнопки не сдвигались.
-            if let scrollToTop {
-                ClaudeButton(help: "К началу записи", height: 32, isCard: true, action: scrollToTop) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "arrow.up")
-                            .font(.system(size: 13, weight: .medium))
-                        Text("Наверх")
-                            .font(.system(size: 13))
-                    }
-                }
-                .transition(.opacity)
-            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
     private func titleSection(for rec: Recording) -> some View {
-        titleContent(for: rec)
-            .background(GeometryReader { geo in
-                Color.clear.preference(key: TitleBottomKey.self,
-                                       value: geo.frame(in: .named("detailScroll")).maxY)
-            })
-    }
-
-    @ViewBuilder
-    private func titleContent(for rec: Recording) -> some View {
         if isEditingTitle {
             TextField("Название", text: $draftTitle)
                 .textFieldStyle(.roundedBorder)
@@ -276,7 +227,7 @@ struct RecordingDetailView: View {
 
     @ViewBuilder
     private func transcriptSection(for rec: Recording) -> some View {
-        Group {
+        ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 switch rec.status {
                 case .pending:
@@ -508,36 +459,5 @@ private struct TranscriptDialogView: View {
                 }
             }
         }
-    }
-}
-
-
-/// Нижний край заголовка в координатах прокрутки: < 0 — заголовок ушёл за верх.
-private struct TitleBottomKey: PreferenceKey {
-    static let defaultValue: CGFloat = .greatestFiniteMagnitude
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
-/// Название записи в панели окна — появляется, когда заголовок прокручен вверх.
-private struct ScrolledTitleToolbarItem: ToolbarContent {
-    let title: String
-    let isVisible: Bool
-
-    var body: some ToolbarContent {
-        if #available(macOS 26.0, *) {
-            ToolbarItem(placement: .navigation) { label }
-                .sharedBackgroundVisibility(.hidden)
-        } else {
-            ToolbarItem(placement: .navigation) { label }
-        }
-    }
-
-    private var label: some View {
-        Text(title)
-            .font(.system(size: 13, weight: .semibold))
-            .lineLimit(1)
-            .opacity(isVisible ? 1 : 0)
-            .animation(.easeInOut(duration: 0.2), value: isVisible)
-            .accessibilityHidden(!isVisible)
     }
 }
