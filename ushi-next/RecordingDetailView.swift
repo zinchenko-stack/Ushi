@@ -41,7 +41,6 @@ struct RecordingDetailView: View {
 
     @ViewBuilder
     private func content(for rec: Recording) -> some View {
-        GeometryReader { outer in
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
@@ -53,46 +52,32 @@ struct RecordingDetailView: View {
                         transcriptSection(for: rec)
                             .padding([.horizontal, .bottom], 24)
                     } header: {
-                        // Прилипает к верху при прокрутке: уменьшенный заголовок (когда
-                        // большой ушёл вверх) и ряд действий. Фон — цвет окна, текст уходит под него.
-                        VStack(alignment: .leading, spacing: 12) {
-                            if isScrolledPastTitle {
-                                Text(rec.title)
-                                    .font(.system(size: 17, weight: .semibold))
-                                    .lineLimit(1)
-                                    .transition(.opacity.combined(with: .move(edge: .top)))
-                            }
-                            if hasTopActions(rec) {
-                                actionsRow(for: rec, scrollToTop: isScrolledPastTitle ? {
-                                    withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo("top", anchor: .top) }
-                                } : nil)
-                            }
+                        // Ряд действий прилипает к верху при прокрутке; фон — цвет окна,
+                        // чтобы текст уходил под него.
+                        if hasTopActions(rec) {
+                            actionsRow(for: rec, scrollToTop: isScrolledPastTitle ? {
+                                withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo("top", anchor: .top) }
+                            } : nil)
+                            .padding(.horizontal, 24)
+                            .padding(.vertical, 16)
+                            .background(AppColors.content)
                         }
-                        .padding(.horizontal, 24)
-                        .padding(.vertical, 16)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(AppColors.content)
                     }
                 }
             }
             .coordinateSpace(name: "detailScroll")
             .onPreferenceChange(TitleBottomKey.self) { bottom in
-                // Заголовок ушёл под панель окна — показываем его уменьшенную копию.
-                let past = bottom < outer.safeAreaInsets.top
+                let past = bottom < 0
                 if past != isScrolledPastTitle {
                     withAnimation(.easeInOut(duration: 0.2)) { isScrolledPastTitle = past }
                 }
             }
         }
-        // Панель окна прозрачная — не даём тексту просвечивать под ней.
-        .mask(alignment: .top) {
-            Rectangle().padding(.top, outer.safeAreaInsets.top)
-        }
-        }
         // Панель как на стартовом экране: без названия окна, корзина — плоской
         // кнопкой у правого края, без стеклянной подложки.
         .modifier(HiddenWindowTitle())
         .toolbar {
+            ScrolledTitleToolbarItem(title: rec.title, isVisible: isScrolledPastTitle)
             TrailingToolbarButton(imageName: "Trash", title: "Удалить", help: "Удалить запись") {
                 player.stop()
                 store.delete(rec)
@@ -531,4 +516,28 @@ private struct TranscriptDialogView: View {
 private struct TitleBottomKey: PreferenceKey {
     static let defaultValue: CGFloat = .greatestFiniteMagnitude
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+/// Название записи в панели окна — появляется, когда заголовок прокручен вверх.
+private struct ScrolledTitleToolbarItem: ToolbarContent {
+    let title: String
+    let isVisible: Bool
+
+    var body: some ToolbarContent {
+        if #available(macOS 26.0, *) {
+            ToolbarItem(placement: .navigation) { label }
+                .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .navigation) { label }
+        }
+    }
+
+    private var label: some View {
+        Text(title)
+            .font(.system(size: 13, weight: .semibold))
+            .lineLimit(1)
+            .opacity(isVisible ? 1 : 0)
+            .animation(.easeInOut(duration: 0.2), value: isVisible)
+            .accessibilityHidden(!isVisible)
+    }
 }
