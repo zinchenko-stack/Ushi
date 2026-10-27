@@ -49,7 +49,7 @@ struct RecordingDetailView: View {
         // кнопкой у правого края, без стеклянной подложки.
         .modifier(HiddenWindowTitle())
         .toolbar {
-            TrailingToolbarButton(imageName: "Trash", help: "Удалить запись") {
+            TrailingToolbarButton(imageName: "Trash", title: "Удалить", help: "Удалить запись") {
                 player.stop()
                 store.delete(rec)
             }
