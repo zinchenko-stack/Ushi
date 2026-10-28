@@ -93,11 +93,13 @@ struct RecordingDetailView: View {
                         Button {
                             withAnimation(.easeOut(duration: 0.35)) { proxy.scrollTo("top", anchor: .top) }
                         } label: {
+                            // Тот же «чёрный», что у кнопки воспроизведения в плеере (основной
+                            // цвет текста), стрелка — цвета фона: в светлой теме белая.
                             Image(systemName: "arrow.up")
-                                .font(.system(size: 20, weight: .semibold))
-                                .foregroundStyle(AppColors.toolbarGlyph)
-                                .frame(width: 56, height: 56)
-                                .background(Circle().fill(AppColors.elevated).cardShadow())
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(AppColors.elevated)
+                                .frame(width: 48, height: 48)
+                                .background(Circle().fill(Color.primary).cardShadow())
                                 .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
