@@ -223,11 +223,10 @@ struct TrailingToolbarButton: ToolbarContent {
         }
     }
 
-    /// Справа от кнопки 13 pt до края окна, как у Claude Code
-    /// (панель сама даёт 8 pt).
+    /// Подпись кнопки — в 24 pt от правого края окна (замерено по снимку окна).
     private var button: some View {
         ToolbarIconButton(imageName: imageName, title: title, help: help, isEnabled: isEnabled, action: action)
-            .padding(.trailing, 5)
+            .padding(.trailing, 3)
     }
 }
 

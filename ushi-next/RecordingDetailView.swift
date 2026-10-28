@@ -69,22 +69,22 @@ struct RecordingDetailView: View {
                         withAnimation(.easeInOut(duration: 0.2)) { isScrolled = scrolled }
                     }
                 })
-                // Под панелью окна — фон окна с мягким переходом вниз: текст уходит под
-                // него, а не налезает на заголовок и «Удалить».
+                // Под панелью окна — стеклянная подложка: текст уходит под неё,
+                // а не налезает на заголовок и «Удалить».
                 .overlay(alignment: .top) {
                     // Прокрутка начинается под панелью, а текст рисуется и над ней —
                     // тянем фон вверх на высоту панели (= отступ прокрутки от верха окна).
                     GeometryReader { geo in
                         let barHeight = max(0, geo.frame(in: .global).minY)
-                        VStack(spacing: 0) {
-                            AppColors.content.frame(height: barHeight)
-                            LinearGradient(colors: [AppColors.content, AppColors.content.opacity(0)],
-                                           startPoint: .top, endPoint: .bottom)
-                                .frame(height: 24)
+                        // Стекло как у Apple: размытие под панелью и цвет окна на 95%, резкий край.
+                        ZStack(alignment: .bottom) {
+                            Rectangle().fill(.thickMaterial)
+                            AppColors.content.opacity(0.95)
                         }
+                        .frame(height: barHeight)
                         .offset(y: -barHeight)
                     }
-                    .frame(height: 24)
+                    .frame(height: 0)
                     .opacity(isScrolled ? 1 : 0)
                     .allowsHitTesting(false)
                 }
@@ -588,6 +588,9 @@ private struct CollapsedTitleToolbarItem: ToolbarContent {
         Text(title)
             .font(.system(size: 13, weight: .semibold))
             .lineLimit(1)
+            // Панель ставит заголовок вплотную к краю области записи — сдвигаем
+            // на одну линию с текстом страницы (24 pt от края).
+            .padding(.leading, 23)
             .frame(maxWidth: 360)
             .opacity(progress)
             .offset(y: (1 - progress) * 6)
