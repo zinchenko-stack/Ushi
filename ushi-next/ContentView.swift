@@ -163,6 +163,11 @@ struct ContentView: View {
         }
         // При смене раздела сбрасываем стек, чтобы не оставалась открытая деталь.
         .onChange(of: selection) { _, _ in path = [] }
+        #if DEBUG
+        .onReceive(NotificationCenter.default.publisher(for: .ushiDebugOpenRecording)) { note in
+            if let id = note.object as? UUID { selection = .recording(id) }
+        }
+        #endif
     }
 
     @ViewBuilder

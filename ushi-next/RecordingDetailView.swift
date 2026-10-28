@@ -58,8 +58,6 @@ struct RecordingDetailView: View {
                     }
                     .coordinateSpace(name: "detailContent")
                 }
-                // Где кончается большой заголовок внутри страницы — от прокрутки не зависит.
-                .onPreferenceChange(TitleBottomKey.self) { titleBottom = $0 }
                 // Насколько прокручено: на macOS обычные замеры положения при прокрутке
                 // не обновляются, поэтому берём смещение у самой прокрутки (macOS 15+).
                 .modifier(ScrollOffsetReader { offset in
@@ -71,7 +69,25 @@ struct RecordingDetailView: View {
                         withAnimation(.easeInOut(duration: 0.2)) { isScrolled = scrolled }
                     }
                 })
-                .modifier(SoftTopScrollEdge())
+                // Под панелью окна — фон окна с мягким переходом вниз: текст уходит под
+                // него, а не налезает на заголовок и «Удалить».
+                .overlay(alignment: .top) {
+                    // Прокрутка начинается под панелью, а текст рисуется и над ней —
+                    // тянем фон вверх на высоту панели (= отступ прокрутки от верха окна).
+                    GeometryReader { geo in
+                        let barHeight = max(0, geo.frame(in: .global).minY)
+                        VStack(spacing: 0) {
+                            AppColors.content.frame(height: barHeight)
+                            LinearGradient(colors: [AppColors.content, AppColors.content.opacity(0)],
+                                           startPoint: .top, endPoint: .bottom)
+                                .frame(height: 24)
+                        }
+                        .offset(y: -barHeight)
+                    }
+                    .frame(height: 24)
+                    .opacity(isScrolled ? 1 : 0)
+                    .allowsHitTesting(false)
+                }
                 .overlay(alignment: .bottomTrailing) {
                     if isScrolled {
                         Button {
@@ -217,11 +233,9 @@ struct RecordingDetailView: View {
 
     @ViewBuilder
     private func titleSection(for rec: Recording) -> some View {
+        // Где кончается большой заголовок внутри страницы — от прокрутки не зависит.
         titleContent(for: rec)
-            .background(GeometryReader { geo in
-                Color.clear.preference(key: TitleBottomKey.self,
-                                       value: geo.frame(in: .named("detailContent")).maxY)
-            })
+            .modifier(BottomEdgeReader(space: "detailContent") { titleBottom = $0 })
     }
 
     @ViewBuilder
@@ -519,10 +533,22 @@ private struct TranscriptDialogView: View {
     }
 }
 
-/// Нижний край большого заголовка внутри страницы.
-private struct TitleBottomKey: PreferenceKey {
-    static let defaultValue: CGFloat = .greatestFiniteMagnitude
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+/// Нижний край вида в заданном пространстве координат (macOS 15+).
+private struct BottomEdgeReader: ViewModifier {
+    let space: String
+    let onChange: (CGFloat) -> Void
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15.0, *) {
+            content.onGeometryChange(for: CGFloat.self) { geo in
+                geo.frame(in: .named(space)).maxY
+            } action: { bottom in
+                onChange(bottom)
+            }
+        } else {
+            content
+        }
+    }
 }
 
 /// Смещение прокрутки (0 — в самом верху). На macOS 14 не отслеживается —
@@ -537,17 +563,6 @@ private struct ScrollOffsetReader: ViewModifier {
             } action: { _, offset in
                 onChange(offset)
             }
-        } else {
-            content
-        }
-    }
-}
-
-/// Текст, уходящий под панель окна, мягко растворяется (как у Apple, macOS 26+).
-private struct SoftTopScrollEdge: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(macOS 26.0, *) {
-            content.scrollEdgeEffectStyle(.soft, for: .top)
         } else {
             content
         }
