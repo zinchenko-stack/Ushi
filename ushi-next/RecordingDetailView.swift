@@ -592,7 +592,9 @@ private struct CollapsedTitleToolbarItem: ToolbarContent {
             // Панель ставит заголовок вплотную к краю области записи — сдвигаем
             // на одну линию с текстом страницы (24 pt от края).
             .padding(.leading, 23)
-            .frame(maxWidth: 360)
+            // Длинные названия влезают целиком; совсем длинные обрезаются «…»,
+            // чтобы не наехать на «Удалить».
+            .frame(maxWidth: 640, alignment: .leading)
             .opacity(progress)
             .offset(y: (1 - progress) * 6)
             .accessibilityHidden(progress < 0.5)

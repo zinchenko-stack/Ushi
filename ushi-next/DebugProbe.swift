@@ -54,7 +54,9 @@ enum DebugProbe {
             v.subviews.forEach(walk)
         }
         walk(root)
-        return found.max { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) }
+        // Видимые и широкие (не боковая панель), из них — с самым длинным содержимым.
+        let visible = found.filter { !$0.isHiddenOrHasHiddenAncestor && $0.frame.width > 400 }
+        return visible.max { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) }
     }
 
     private static func snapshot() {
