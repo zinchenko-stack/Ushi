@@ -49,9 +49,14 @@ struct RecordingDetailView: View {
         // кнопкой у правого края, без стеклянной подложки.
         .modifier(HiddenWindowTitle())
         .toolbar {
-            TrailingToolbarButton(imageName: "Trash", title: "Удалить", help: "Удалить запись") {
-                player.stop()
-                store.delete(rec)
+            // Действия с записью — в панели окна, рядом с «Удалить», в том же стиле:
+            // так под плеером больше места для текста.
+            TrailingToolbarGroup {
+                actionsRow(for: rec)
+                ToolbarIconButton(imageName: "Trash", title: "Удалить", help: "Удалить запись") {
+                    player.stop()
+                    store.delete(rec)
+                }
             }
         }
         .onAppear {
@@ -84,15 +89,11 @@ struct RecordingDetailView: View {
 
             if !rec.audioRemoved {
                 // Для .mov берём аудиодорожку — слушать звук удобно прямо здесь,
-                // а само видео открывается отдельной кнопкой в actionsRow.
+                // а само видео открывается кнопкой «Открыть видео» в панели окна.
                 playerSection
                     .padding(.top, 8)
             }
 
-            if hasTopActions(rec) {
-                actionsRow(for: rec)
-                    .padding(.top, 8)
-            }
         }
     }
 
@@ -130,18 +131,11 @@ struct RecordingDetailView: View {
         NSWorkspace.shared.open(url)
     }
 
-    private func hasTopActions(_ rec: Recording) -> Bool {
-        (isVideo(rec) && !rec.audioRemoved)
-        || (rec.status == .done && (transcriptText?.isEmpty == false))
-        || store.canRetryTranscription(rec)
-    }
-
-    // Ряд действий наверху: открыть видео / скопировать / повторить транскрибацию.
+    // Действия в панели окна: открыть видео / скопировать / повторить транскрибацию.
     @ViewBuilder
     private func actionsRow(for rec: Recording) -> some View {
-        HStack(spacing: 8) {
             if isVideo(rec), !rec.audioRemoved {
-                ClaudeButton(height: 32, isCard: true) {
+                ClaudeButton(help: "Открыть видео", height: 32) {
                     openExternally(rec)
                 } label: {
                     actionButtonLabel("Открыть видео", assetName: "Play")
@@ -156,15 +150,13 @@ struct RecordingDetailView: View {
                 ClaudeButton(
                     help: modelManager.isReady ? nil : "Доступно после загрузки модели",
                     isEnabled: modelManager.isReady,
-                    height: 32, isCard: true
+                    height: 32
                 ) {
                     store.retryTranscription(rec)
                 } label: {
                     actionButtonLabel("Расшифровать заново", assetName: "RefreshReverse")
                 }
             }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
@@ -373,7 +365,7 @@ private struct CopyButton: View {
     @State private var copied = false
 
     var body: some View {
-        ClaudeButton(height: 32, isCard: true) {
+        ClaudeButton(height: 32) {
             let pb = NSPasteboard.general
             pb.clearContents()
             pb.setString(text, forType: .string)

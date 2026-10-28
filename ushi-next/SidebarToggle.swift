@@ -204,6 +204,27 @@ struct ToolbarIconButton: View {
     }
 }
 
+/// Несколько кнопок у правого края панели окна одной группой (без стеклянной
+/// подложки на macOS 26) — например «Скопировать», «Расшифровать заново», «Удалить».
+struct TrailingToolbarGroup<Content: View>: ToolbarContent {
+    @ViewBuilder let content: () -> Content
+
+    var body: some ToolbarContent {
+        if #available(macOS 26.0, *) {
+            ToolbarSpacer(.flexible, placement: .automatic)
+            ToolbarItem(placement: .automatic) { group }
+                .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .automatic) { group }
+        }
+    }
+
+    private var group: some View {
+        HStack(spacing: 4) { content() }
+            .padding(.trailing, 5)
+    }
+}
+
 /// Кнопка у правого края панели окна (без стеклянной подложки на macOS 26).
 /// Заголовка в панели нет, поэтому сами отодвигаем кнопку вправо гибким отступом.
 struct TrailingToolbarButton: ToolbarContent {
