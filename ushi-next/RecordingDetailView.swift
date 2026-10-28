@@ -15,6 +15,11 @@ struct RecordingDetailView: View {
     @State private var isEditingTitle = false
     @State private var draftTitle = ""
     @State private var transcriptText: String?
+    /// 0…1 — насколько большой заголовок ушёл под панель окна. По нему маленький
+    /// заголовок в панели плавно проявляется, как в настройках iPhone.
+    @State private var titleCollapse: CGFloat = 0
+    /// Страницу прокрутили вниз — показываем круглую кнопку «наверх».
+    @State private var isScrolled = false
 
     init(recording: Recording, store: RecordingsStore) {
         self.recordingID = recording.id
@@ -38,17 +43,63 @@ struct RecordingDetailView: View {
 
     @ViewBuilder
     private func content(for rec: Recording) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header(for: rec)
-                .padding(24)
+        // Прокручивается вся страница. Под панель окна текст уходит с её
+        // собственным размытием (macOS 26), обрезать ничего не нужно.
+        GeometryReader { outer in
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Color.clear.frame(height: 0).id("top")
+                        header(for: rec)
+                            .padding(24)
 
-            transcriptSection(for: rec)
-                .padding([.horizontal, .bottom], 24)
+                        transcriptSection(for: rec)
+                            .padding([.horizontal, .bottom], 24)
+                    }
+                    .background(GeometryReader { geo in
+                        Color.clear.preference(key: ContentTopKey.self, value: geo.frame(in: .global).minY)
+                    })
+                }
+                .onPreferenceChange(TitleBottomKey.self) { bottom in
+                    // Всё в координатах окна: верх области под панелью — верх этого экрана.
+                    // Маленький заголовок проявляется на последних 24 pt, пока большой уходит.
+                    let barBottom = outer.frame(in: .global).minY
+                    let progress = min(1, max(0, (barBottom + 24 - bottom) / 24))
+                    if abs(progress - titleCollapse) > 0.01 { titleCollapse = progress }
+                }
+                .onPreferenceChange(ContentTopKey.self) { top in
+                    let scrolled = top < outer.frame(in: .global).minY - 8
+                    if scrolled != isScrolled {
+                        withAnimation(.easeInOut(duration: 0.2)) { isScrolled = scrolled }
+                    }
+                }
+                // Круглая кнопка «наверх» — появляется, как только начали прокручивать.
+                .overlay(alignment: .bottomTrailing) {
+                    if isScrolled {
+                        Button {
+                            withAnimation(.easeOut(duration: 0.35)) { proxy.scrollTo("top", anchor: .top) }
+                        } label: {
+                            Image(systemName: "arrow.up")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(AppColors.toolbarGlyph)
+                                .frame(width: 40, height: 40)
+                                .background(Circle().fill(AppColors.elevated).cardShadow())
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("К началу записи")
+                        .accessibilityLabel("К началу записи")
+                        .padding(24)
+                        .transition(.opacity.combined(with: .scale(scale: 0.8)))
+                    }
+                }
+            }
         }
         // Панель как на стартовом экране: без названия окна, корзина — плоской
         // кнопкой у правого края, без стеклянной подложки.
         .modifier(HiddenWindowTitle())
         .toolbar {
+            CollapsedTitleToolbarItem(title: rec.title, progress: titleCollapse)
             TrailingToolbarButton(imageName: "Trash", title: "Удалить", help: "Удалить запись") {
                 player.stop()
                 store.delete(rec)
@@ -169,6 +220,15 @@ struct RecordingDetailView: View {
 
     @ViewBuilder
     private func titleSection(for rec: Recording) -> some View {
+        titleContent(for: rec)
+            .background(GeometryReader { geo in
+                Color.clear.preference(key: TitleBottomKey.self,
+                                       value: geo.frame(in: .global).maxY)
+            })
+    }
+
+    @ViewBuilder
+    private func titleContent(for rec: Recording) -> some View {
         if isEditingTitle {
             TextField("Название", text: $draftTitle)
                 .textFieldStyle(.roundedBorder)
@@ -227,7 +287,7 @@ struct RecordingDetailView: View {
 
     @ViewBuilder
     private func transcriptSection(for rec: Recording) -> some View {
-        ScrollView {
+        Group {
             VStack(alignment: .leading, spacing: 12) {
                 switch rec.status {
                 case .pending:
@@ -459,5 +519,43 @@ private struct TranscriptDialogView: View {
                 }
             }
         }
+    }
+}
+
+/// Нижний край большого заголовка в координатах окна.
+private struct TitleBottomKey: PreferenceKey {
+    static let defaultValue: CGFloat = .greatestFiniteMagnitude
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+/// Верх содержимого страницы в координатах окна — чтобы понять, что начали прокручивать.
+private struct ContentTopKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+/// Маленький заголовок у левого края панели окна, напротив «Удалить» —
+/// проявляется, когда большой заголовок уходит под панель (как в настройках iPhone).
+private struct CollapsedTitleToolbarItem: ToolbarContent {
+    let title: String
+    let progress: CGFloat
+
+    var body: some ToolbarContent {
+        if #available(macOS 26.0, *) {
+            ToolbarItem(placement: .navigation) { label }
+                .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .navigation) { label }
+        }
+    }
+
+    private var label: some View {
+        Text(title)
+            .font(.system(size: 13, weight: .semibold))
+            .lineLimit(1)
+            .frame(maxWidth: 360)
+            .opacity(progress)
+            .offset(y: (1 - progress) * 6)
+            .accessibilityHidden(progress < 0.5)
     }
 }
