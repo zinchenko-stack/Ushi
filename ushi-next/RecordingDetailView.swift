@@ -20,6 +20,7 @@ struct RecordingDetailView: View {
     @State private var titleCollapse: CGFloat = 0
     /// Страницу прокрутили вниз — показываем круглую кнопку «наверх».
     @State private var isScrolled = false
+    @State private var titleBottom: CGFloat = 120
 
     init(recording: Recording, store: RecordingsStore) {
         self.recordingID = recording.id
@@ -45,8 +46,7 @@ struct RecordingDetailView: View {
     private func content(for rec: Recording) -> some View {
         // Прокручивается вся страница. Под панель окна текст уходит с её
         // собственным размытием (macOS 26), обрезать ничего не нужно.
-        GeometryReader { outer in
-            ScrollViewReader { proxy in
+        ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 0).id("top")
@@ -56,33 +56,31 @@ struct RecordingDetailView: View {
                         transcriptSection(for: rec)
                             .padding([.horizontal, .bottom], 24)
                     }
-                    .background(GeometryReader { geo in
-                        Color.clear.preference(key: ContentTopKey.self, value: geo.frame(in: .global).minY)
-                    })
+                    .coordinateSpace(name: "detailContent")
                 }
-                .onPreferenceChange(TitleBottomKey.self) { bottom in
-                    // Всё в координатах окна: верх области под панелью — верх этого экрана.
-                    // Маленький заголовок проявляется на последних 24 pt, пока большой уходит.
-                    let barBottom = outer.frame(in: .global).minY
-                    let progress = min(1, max(0, (barBottom + 24 - bottom) / 24))
+                // Где кончается большой заголовок внутри страницы — от прокрутки не зависит.
+                .onPreferenceChange(TitleBottomKey.self) { titleBottom = $0 }
+                // Насколько прокручено: на macOS обычные замеры положения при прокрутке
+                // не обновляются, поэтому берём смещение у самой прокрутки (macOS 15+).
+                .modifier(ScrollOffsetReader { offset in
+                    // Маленький заголовок проявляется на последних 24 pt, пока большой уходит под панель.
+                    let progress = min(1, max(0, (offset - (titleBottom - 24)) / 24))
                     if abs(progress - titleCollapse) > 0.01 { titleCollapse = progress }
-                }
-                .onPreferenceChange(ContentTopKey.self) { top in
-                    let scrolled = top < outer.frame(in: .global).minY - 8
+                    let scrolled = offset > 8
                     if scrolled != isScrolled {
                         withAnimation(.easeInOut(duration: 0.2)) { isScrolled = scrolled }
                     }
-                }
-                // Круглая кнопка «наверх» — появляется, как только начали прокручивать.
+                })
+                .modifier(SoftTopScrollEdge())
                 .overlay(alignment: .bottomTrailing) {
                     if isScrolled {
                         Button {
                             withAnimation(.easeOut(duration: 0.35)) { proxy.scrollTo("top", anchor: .top) }
                         } label: {
                             Image(systemName: "arrow.up")
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(.system(size: 20, weight: .semibold))
                                 .foregroundStyle(AppColors.toolbarGlyph)
-                                .frame(width: 40, height: 40)
+                                .frame(width: 56, height: 56)
                                 .background(Circle().fill(AppColors.elevated).cardShadow())
                                 .contentShape(Circle())
                         }
@@ -93,7 +91,6 @@ struct RecordingDetailView: View {
                         .transition(.opacity.combined(with: .scale(scale: 0.8)))
                     }
                 }
-            }
         }
         // Панель как на стартовом экране: без названия окна, корзина — плоской
         // кнопкой у правого края, без стеклянной подложки.
@@ -223,7 +220,7 @@ struct RecordingDetailView: View {
         titleContent(for: rec)
             .background(GeometryReader { geo in
                 Color.clear.preference(key: TitleBottomKey.self,
-                                       value: geo.frame(in: .global).maxY)
+                                       value: geo.frame(in: .named("detailContent")).maxY)
             })
     }
 
@@ -522,16 +519,39 @@ private struct TranscriptDialogView: View {
     }
 }
 
-/// Нижний край большого заголовка в координатах окна.
+/// Нижний край большого заголовка внутри страницы.
 private struct TitleBottomKey: PreferenceKey {
     static let defaultValue: CGFloat = .greatestFiniteMagnitude
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
-/// Верх содержимого страницы в координатах окна — чтобы понять, что начали прокручивать.
-private struct ContentTopKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+/// Смещение прокрутки (0 — в самом верху). На macOS 14 не отслеживается —
+/// там заголовок просто не схлопывается.
+private struct ScrollOffsetReader: ViewModifier {
+    let onChange: (CGFloat) -> Void
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15.0, *) {
+            content.onScrollGeometryChange(for: CGFloat.self) { geo in
+                geo.contentOffset.y + geo.contentInsets.top
+            } action: { _, offset in
+                onChange(offset)
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// Текст, уходящий под панель окна, мягко растворяется (как у Apple, macOS 26+).
+private struct SoftTopScrollEdge: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *) {
+            content.scrollEdgeEffectStyle(.soft, for: .top)
+        } else {
+            content
+        }
+    }
 }
 
 /// Маленький заголовок у левого края панели окна, напротив «Удалить» —
