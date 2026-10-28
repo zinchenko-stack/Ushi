@@ -76,11 +76,10 @@ struct RecordingDetailView: View {
                     // тянем фон вверх на высоту панели (= отступ прокрутки от верха окна).
                     GeometryReader { geo in
                         let barHeight = max(0, geo.frame(in: .global).minY)
-                        // Стекло как у Apple: размытие под панелью и цвет окна на 95%, резкий край.
-                        ZStack(alignment: .bottom) {
-                            Rectangle().fill(.thickMaterial)
-                            AppColors.content.opacity(0.95)
-                        }
+                        // Цвет окна, резкий край. Системное стекло не годится: у него свой
+                        // серый оттенок на нашем фоне. А полупрозрачный цвет без размытия даёт
+                        // чёткий «призрак» текста под заголовком — поэтому непрозрачный.
+                        AppColors.content
                         .frame(height: barHeight)
                         .offset(y: -barHeight)
                     }
