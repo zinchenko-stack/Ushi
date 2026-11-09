@@ -111,4 +111,23 @@ final class LiveTranscriberTests: XCTestCase {
         XCTAssertEqual(detected?.probability ?? 0, 0.732839, accuracy: 1e-6)
         XCTAssertNil(TranscriptionService.detectedLanguage(in: "nothing"))
     }
+
+    /// Один уверенный «английский» кусок в начале русского созвона язык не закрепляет.
+    func testLanguageLocksOnlyAfterTwoAgreeingChunks() {
+        var lock = LanguageLock()
+        XCTAssertNil(lock.observe("en", probability: 0.9))   // тишина/«эээ» в начале
+        XCTAssertNil(lock.observe("ru", probability: 0.99))
+        XCTAssertEqual(lock.observe("ru", probability: 0.99), "ru")
+        XCTAssertEqual(lock.locked, "ru")
+        XCTAssertNil(lock.observe("en", probability: 0.99))
+        XCTAssertEqual(lock.locked, "ru")
+
+        var unsure = LanguageLock()
+        XCTAssertNil(unsure.observe("ru", probability: 0.9))
+        XCTAssertNil(unsure.observe("ru", probability: 0.5))  // неуверенный кусок сбрасывает
+        XCTAssertNil(unsure.observe("ru", probability: 0.9))
+        XCTAssertNil(unsure.locked)
+
+        XCTAssertEqual(LanguageLock(fixed: "ru").locked, "ru")
+    }
 }

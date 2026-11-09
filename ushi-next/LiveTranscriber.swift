@@ -157,12 +157,12 @@ nonisolated final class LiveTranscriber: @unchecked Sendable {
 
     // Меняются только внутри цепочки задач (они идут строго по очереди).
     private var language: String
-    private var languageLocked: Bool
+    private var languageLock: LanguageLock
     private var failed = false
 
     init(language: String, onTurns: @escaping @MainActor ([LiveTurn]) -> Void) {
         self.language = language
-        self.languageLocked = language != "auto"
+        self.languageLock = LanguageLock(fixed: language == "auto" ? nil : language)
         self.onTurns = onTurns
         workDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("ushi-live-" + UUID().uuidString, isDirectory: true)
@@ -223,11 +223,8 @@ nonisolated final class LiveTranscriber: @unchecked Sendable {
             let result = try await TranscriptionService.transcribeChunk(
                 wavURL: wav, diarize: stereo, language: language
             )
-            // «Авто»: язык определяем на первом уверенном куске и дальше не гадаем —
-            // на коротком куске автоопределение иногда промахивается.
-            if !languageLocked, let code = result.detectedLanguage, (result.probability ?? 0) >= 0.8 {
+            if let code = languageLock.observe(result.detectedLanguage, probability: result.probability) {
                 language = code
-                languageLocked = true
             }
             let start = TimeInterval(chunk.start) / TimeInterval(LiveChunker.rate)
             let turns: [LiveTurn]
@@ -282,6 +279,33 @@ nonisolated final class LiveTranscriber: @unchecked Sendable {
         data.append(contentsOf: Array("data".utf8)); le(bytes)
         samples.withUnsafeBytes { data.append(contentsOf: $0) }
         try data.write(to: url)
+    }
+}
+
+// MARK: - Язык при «Авто»
+
+/// Язык закрепляется, только когда два куска подряд уверенно сошлись.
+/// Раньше хватало одного: короткий первый кусок (тишина, «эээ») whisper принял
+/// за английский, язык закрепился, и весь русский созвон «перевёлся» на английский.
+struct LanguageLock {
+    private(set) var locked: String?
+    private var candidate: String?
+
+    init(fixed: String? = nil) { locked = fixed }
+
+    /// Язык очередного куска. Возвращает язык, когда он только что закрепился.
+    mutating func observe(_ code: String?, probability: Double?) -> String? {
+        guard locked == nil else { return nil }
+        guard let code, (probability ?? 0) >= 0.8 else {
+            candidate = nil
+            return nil
+        }
+        if candidate == code {
+            locked = code
+            return code
+        }
+        candidate = code
+        return nil
     }
 }
 
